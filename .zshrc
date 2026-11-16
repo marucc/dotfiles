@@ -19,12 +19,25 @@ if [ -e "/opt/homebrew/bin/brew" ] ; then
     eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
 
+# 初期化スクリプトを出力するコマンドの結果をキャッシュして source する（起動時の外部プロセス起動を減らす）
+# 使い方: _eval_cached <名前> <コマンド> [引数...]
+# コマンド本体がキャッシュより新しければ（アップデート後）再生成する。手動で消すなら rm ~/.cache/zsh/*.zsh
+_eval_cached() {
+    local name="$1"; shift
+    local bin="${commands[$1]}"
+    [[ -z "$bin" ]] && return
+    local cache="$HOME/.cache/zsh/${name}.zsh"
+    if [[ ! -s "$cache" || "$bin" -nt "$cache" ]]; then
+        mkdir -p "${cache:h}"
+        "$@" > "$cache" 2>/dev/null || { rm -f "$cache"; return; }
+    fi
+    source "$cache"
+}
+
 # direnv
 # brew install direnv
 # 対象ディレクトリに.envrcを作成し、direnv allowで許可
-if command -v direnv &> /dev/null; then
-    eval "$(direnv hook zsh)"
-fi
+_eval_cached direnv direnv hook zsh
 
 # mysql
 export MYSQL_PS1="\u@\h[\d]> "
@@ -40,9 +53,7 @@ if command -v colima &> /dev/null && [ ! -e /Applications/Docker.app ]; then
 fi
 
 # mise
-if command -v mise &> /dev/null; then
-    eval "$(mise activate zsh)"
-fi
+_eval_cached mise mise activate zsh
 
 if [[ -d "$HOME/dev/marucc/mac_setup" ]]; then
   # cmux の Claude Code 統合: claude-pty-notify 経由で起動するシムを参照
@@ -89,7 +100,7 @@ bindkey -e
 
 # fzf
 if command -v fzf &> /dev/null; then
-    eval "$(fzf --zsh)"
+    _eval_cached fzf fzf --zsh
 
     # Ctrl+r で履歴に候補がない場合や Esc キャンセル時に、入力文字列をコマンドラインに残す
     fzf-history-widget-with-fallback() {
@@ -120,9 +131,7 @@ if command -v fzf &> /dev/null; then
 fi
 
 # zoxide
-if command -v zoxide &> /dev/null; then
-    eval "$(zoxide init zsh)"
-fi
+_eval_cached zoxide zoxide init zsh
 
 # 関数
 find-grep () { find . -type f -print | xargs grep -n --binary-files=without-match $@ }
@@ -246,12 +255,19 @@ setopt extended_history
 LISTMAX=0
 
 # zsh-completions (brew install zsh-completions)
-if type brew &>/dev/null && [ -d "$(brew --prefix)/share/zsh-completions" ]; then
-  FPATH=$(brew --prefix)/share/zsh-completions:$FPATH
+if [ -n "$HOMEBREW_PREFIX" ] && [ -d "$HOMEBREW_PREFIX/share/zsh-completions" ]; then
+  FPATH=$HOMEBREW_PREFIX/share/zsh-completions:$FPATH
 fi
 
 # 補完の利用設定
-autoload -Uz compinit; compinit -u
+# .zcompdump は 24 時間以内ならキャッシュを使い（-C）、古ければ作り直す
+autoload -Uz compinit
+_zcompdump_old=(${ZDOTDIR:-$HOME}/.zcompdump(N.mh+24))
+if [[ ! -f ${ZDOTDIR:-$HOME}/.zcompdump || ${#_zcompdump_old} -gt 0 ]]; then
+  compinit -u
+else
+  compinit -u -C
+fi
 
 # eza 関数の補完
 if command -v eza &> /dev/null; then
