@@ -63,7 +63,7 @@ if command -v colima &> /dev/null && [ ! -e /Applications/Docker.app ]; then
 fi
 
 # mise
-_eval_cached mise mise activate zsh
+_eval_cached mise-shims mise activate zsh --shims
 
 if [[ -d "$HOME/dev/marucc/mac_setup" ]]; then
   # cmux の Claude Code 統合: claude-pty-notify 経由で起動するシムを参照
@@ -369,6 +369,7 @@ if [ -f "$HOME/lib/google-cloud-sdk/path.zsh.inc" ]; then . "$HOME/lib/google-cl
 if [ -f "$HOME/lib/google-cloud-sdk/completion.zsh.inc" ]; then . "$HOME/lib/google-cloud-sdk/completion.zsh.inc"; fi
 
 # cmux 再起動後の自動コマンド実行（最初のプロンプト表示直前に実行して TTY を確立させる）
+autoload -Uz add-zsh-hook
 if [[ $(type -w _cmux_autostart) == *function* ]]; then
   _cmux_autostart_once() {
     add-zsh-hook -d precmd _cmux_autostart_once
