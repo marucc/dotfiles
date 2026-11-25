@@ -14,9 +14,19 @@ export PATH=$HOME/.local/bin:$HOME/bin:/usr/local/bin:/usr/local/sbin:$PATH:/sbi
 [ -d "$HOME/Library/Android/sdk/platform-tools" ] && export PATH="$PATH:$HOME/Library/Android/sdk/platform-tools"
 export MANPATH=/usr/local/man:/usr/share/man
 
-# homebrew
+# brew shellenv は実行に約0.7秒かかるのでキャッシュする（brew 本体が新しければ再生成）
 if [ -e "/opt/homebrew/bin/brew" ] ; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
+    _brew_cache="$HOME/.cache/zsh/brew.zsh"
+    if [[ ! -s "$_brew_cache" || "/opt/homebrew/bin/brew" -nt "$_brew_cache" ]]; then
+        mkdir -p "${_brew_cache:h}"
+        /opt/homebrew/bin/brew shellenv > "$_brew_cache" 2>/dev/null || rm -f "$_brew_cache"
+    fi
+    if [[ -s "$_brew_cache" ]]; then
+        source "$_brew_cache"
+    else
+        eval "$(/opt/homebrew/bin/brew shellenv)"
+    fi
+    unset _brew_cache
 fi
 
 # 初期化スクリプトを出力するコマンドの結果をキャッシュして source する（起動時の外部プロセス起動を減らす）
