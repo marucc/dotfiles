@@ -231,13 +231,30 @@ case ${UID} in
 ;;
 esac
 
-autoload -Uz vcs_info
-zstyle ':vcs_info:*' formats '(%s) %b '
-zstyle ':vcs_info:*' actionformats '(%s) %b|%a '
+# git ブランチ名は .git/HEAD を直接読む（外部プロセスを起動しない。rebase 等の途中状態は出さない）
 precmd () {
-        psvar=()
-            LANG=en_US.UTF-8 vcs_info
-                [[ -n "$vcs_info_msg_0_" ]] && psvar[1]="$vcs_info_msg_0_"
+    psvar=()
+    local dir="$PWD" gitdir head
+    while [[ -n "$dir" ]]; do
+        if [[ -d "$dir/.git" ]]; then
+            gitdir="$dir/.git"; break
+        elif [[ -f "$dir/.git" ]]; then
+            # worktree・submodule は .git がファイルで gitdir: <パス> が書かれている
+            read -r head < "$dir/.git"
+            gitdir="${head#gitdir: }"
+            [[ "$gitdir" != /* ]] && gitdir="$dir/$gitdir"
+            break
+        fi
+        dir="${dir:h}"
+        [[ "$dir" == / ]] && break
+    done
+    [[ -r "$gitdir/HEAD" ]] || return
+    read -r head < "$gitdir/HEAD"
+    if [[ "$head" == "ref: refs/heads/"* ]]; then
+        psvar[1]="(git) ${head#ref: refs/heads/} "
+    else
+        psvar[1]="(git) ${head[1,7]} "
+    fi
 }
 RPROMPT="%1(v|%F{green}%1v%f|)[%~]"
 
@@ -370,7 +387,7 @@ if [ -f "$HOME/lib/google-cloud-sdk/completion.zsh.inc" ]; then . "$HOME/lib/goo
 
 # cmux 再起動後の自動コマンド実行（最初のプロンプト表示直前に実行して TTY を確立させる）
 autoload -Uz add-zsh-hook
-if [[ $(type -w _cmux_autostart) == *function* ]]; then
+if (( $+functions[_cmux_autostart] )); then
   _cmux_autostart_once() {
     add-zsh-hook -d precmd _cmux_autostart_once
     _cmux_autostart
